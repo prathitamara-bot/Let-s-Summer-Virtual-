@@ -28,7 +28,7 @@
 </head>
 <body>
   <main class="card" role="main" aria-labelledby="title">
-    <h1 id="title">Summer: A Tiny Adventure</h1>
+    <h1 id="title">Summer: A Sunbeam Tiny Adventure</h1>
     <div id="scene" class="scene-text" tabindex="0" aria-live="polite"></div>
     <div id="choices" class="choices" role="list"></div>
     <div class="meta">
@@ -38,7 +38,7 @@
         <button id="restart" class="tiny" title="Restart">Restart</button>
       </div>
     </div>
-    <footer>Made with sunshine & salt • Your choices shape the day.</footer>
+    <footer>Made by a dehydrated summer fan • Your choices shape your adventure!.</footer>
   </main>
 
 <script>
@@ -46,9 +46,9 @@
 const story = {
   start: {
     id: "start",
-    text: "You wake to the smell of sunscreen and the distant hum of waves. The whole day is yours. Where do you start?",
+    text: "You wake to no school and the flustering heat of summer. The whole day is yours. Where do you start?",
     choices: [
-      { text: "Head to the beach for sun and surf", next: "beach" },
+      { text: "Head to the beach for sun and sea", next: "beach" },
       { text: "Go for a bike ride through the coastal town", next: "bike" },
       { text: "Stay home and make a summer picnic", next: "picnic" }
     ]
@@ -80,7 +80,7 @@ const story = {
     choices: [
       { text: "Invite a friend over", next: "friend" },
       { text: "Create a playlist and read", next: "read" },
-      { text: "Take a hammock nap", next: "nap" }
+      { text: "Take a nap in a bonafide hammock", next: "nap" }
     ]
   },
 
