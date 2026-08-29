@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Summer Choose-Your-Own-Adventure</title>
+<style>
+  :root{--bg:#fffbe6;--card:#fff;--accent:#ff7b4a;--muted:#666}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+       background: linear-gradient(180deg,#fffbe6 0%, #e6f7ff 100%);margin:0;
+       display:flex;min-height:100vh;align-items:center;justify-content:center;padding:2rem}
+  .card{background:var(--card);border-radius:12px;box-shadow:0 8px 30px rgba(20,20,40,.08);
+        width:100%;max-width:720px;padding:2rem;box-sizing:border-box}
+  h1{margin:.2rem 0 1rem;color:var(--accent)}
+  .scene-text{white-space:pre-wrap;font-size:1.05rem;color:#111;line-height:1.5;margin-bottom:1.25rem}
+  .choices{display:flex;flex-direction:column;gap:.6rem}
+  button.choice{background:#fff;border:2px solid #ffe6dc;padding:.8rem 1rem;border-radius:10px;
+               text-align:left;cursor:pointer;font-size:1rem}
+  button.choice:hover{background:#fff4f0}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-top:1rem;color:var(--muted);font-size:.9rem}
+  .controls{display:flex;gap:.5rem}
+  .tiny{font-size:.85rem;padding:.4rem .6rem;border-radius:8px;border:1px solid #eee;background:#fff}
+  .fade{transition:opacity .25s ease,transform .25s ease}
+  .hidden{opacity:0;transform:translateY(6px)}
+  footer{margin-top:1rem;text-align:center;color:var(--muted);font-size:.85rem}
+  @media (max-width:480px){.card{padding:1rem}}
+</style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Summer: A Tiny Adventure</h1>
+    <div id="scene" class="scene-text" tabindex="0" aria-live="polite"></div>
+    <div id="choices" class="choices" role="list"></div>
+    <div class="meta">
+      <div id="hint">Tip: press 1,2,3... to pick a choice</div>
+      <div class="controls">
+        <button id="save" class="tiny" title="Save progress">Save</button>
+        <button id="restart" class="tiny" title="Restart">Restart</button>
+      </div>
+    </div>
+    <footer>Made with sunshine & salt • Your choices shape the day.</footer>
+  </main>
+
+<script>
+/* Simple story graph. Each node: id, text, choices: [{text, next}] */
+const story = {
+  start: {
+    id: "start",
+    text: "You wake to the smell of sunscreen and the distant hum of waves. The whole day is yours. Where do you start?",
+    choices: [
+      { text: "Head to the beach for sun and surf", next: "beach" },
+      { text: "Go for a bike ride through the coastal town", next: "bike" },
+      { text: "Stay home and make a summer picnic", next: "picnic" }
+    ]
+  },
+
+  beach: {
+    id: "beach",
+    text: "The sand is warm, and the tide lazily kisses the shore. You can join a volleyball game, learn to surf with a local, or walk a tide pool scavenger hunt.",
+    choices: [
+      { text: "Play volleyball with strangers", next: "volleyball" },
+      { text: "Try surfing lessons", next: "surf" },
+      { text: "Explore tide pools", next: "tidepools" }
+    ]
+  },
+
+  bike: {
+    id: "bike",
+    text: "Wind in your hair. You pass colorful shops and a pier with ice cream. Suddenly you spot a hidden trail leading to a cliff with a view.",
+    choices: [
+      { text: "Follow the hidden trail to the cliff", next: "cliff" },
+      { text: "Stop for an ice cream and chat with locals", next: "icecream" },
+      { text: "Detour to a community festival", next: "festival" }
+    ]
+  },
+
+  picnic: {
+    id: "picnic",
+    text: "You gather berries, fresh bread, lemonade, and a blanket. In the backyard you can invite a friend, read with music, or nap in a hammock.",
+    choices: [
+      { text: "Invite a friend over", next: "friend" },
+      { text: "Create a playlist and read", next: "read" },
+      { text: "Take a hammock nap", next: "nap" }
+    ]
+  },
+
+  volleyball: {
+    id: "volleyball",
+    text: "You bump, set, and spike until your feet sink in warm sand. Afterward, everyone celebrates with a local taco stand. You feel connected and happy.",
+    choices: [
+      { text: "Buy a taco and share stories", next: "taco" },
+      { text: "Head home as the sun sets", next: "sunset_end" }
+    ]
+  },
+
+  surf: {
+    id: "surf",
+    text: "The instructor helps you stand. You catch a small wave and for a moment you're flying. Success tastes salty and bright.",
+    choices: [
+      { text: "Try a bigger wave", next: "bigwave" },
+      { text: "Call it a perfect morning and relax", next: "sunset_end" }
+    ]
+  },
+
+  tidepools: {
+    id: "tidepools",
+    text: "Tiny anemones and snails peek from crevices. You find a smooth shell you decide to keep as a memento.",
+    choices: [
+      { text: "Keep the shell and walk back", next: "sunset_end" },
+      { text: "Return it and promise to protect the shore", next: "protect" }
+    ]
+  },
+
+  cliff: {
+    id: "cliff",
+    text: "The view is vast: sea, town, and a kite-flying family below. You find a small note tucked in a rock with a kind message.",
+    choices: [
+      { text: "Leave your own note", next: "note" },
+      { text: "Take a photo and head back", next: "sunset_end" }
+    ]
+  },
+
+  icecream: {
+    id: "icecream",
+    text: "You taste a new flavor — honeysuckle— and meet an elderly artist who shares tales of summers past.",
+    choices: [
+      { text: "Listen and learn a painting trick", next: "paint" },
+      { text: "Thank them and continue your ride", next: "sunset_end" }
+    ]
+  },
+
+  festival: {
+    id: "festival",
+    text: "Live music, handmade booths, and a carousel spin you into laughter. You leave with a small handcrafted keepsake.",
+    choices: [
+      { text: "Keep exploring the festival", next: "explore" },
+      { text: "Watch the sunset from the pier", next: "sunset_end" }
+    ]
+  },
+
+  friend: {
+    id: "friend",
+    text: "Your friend arrives with a frisbee and memories. You spend the afternoon talking until twilight.",
+    choices: [
+      { text: "Capture the moment with a polaroid", next: "polaroid" },
+      { text: "Promise to plan more days like this", next: "sunset_end" }
+    ]
+  },
+
+  read: {
+    id: "read",
+    text: "With soft tunes and pages turning, the world slows. You discover a poem that fits the day perfectly.",
+    choices: [
+      { text: "Write your own short poem", next: "poem" },
+      { text: "Bookmark the poem and nap", next: "nap" }
+    ]
+  },
+
+  nap: {
+    id: "nap",
+    text: "The hammock rocks gently. You dream of ocean spray and sunflower fields — waking up refreshed is your reward.",
+    choices: [
+      { text: "Take a walk at golden hour", next: "sunset_end" },
+      { text: "Make a refreshing iced tea", next: "tea" }
+    ]
+  },
+
+  taco: { id:"taco", text:"Taco flavors explode. You trade recipes and new friends become plans for next weekend.", choices:[{text:"Plan another beach day", next:"sunset_end"}]},
+  bigwave:{ id:"bigwave", text:"You ride a rush of adrenaline — triumphant and slightly tired. The ocean applauds.", choices:[{text:"Celebrate with a picnic on the sand", next:"sunset_end"}]},
+  protect:{ id:"protect", text:"You join a community group to care for the shore. Small actions, big impact.", choices:[{text:"Keep volunteering", next:"sunset_end"}]},
+  note:{ id:"note", text:"Your note speaks of small kindness. A stranger finds it later and smiles.\nYou feel part of a quiet chain.", choices:[{text:"Walk home content", next:"sunset_end"}]},
+  paint:{ id:"paint", text:"You learn a quick brush trick and try it later — your first summer sketch.", choices:[{text:"Share the sketch", next:"sunset_end"}]},
+  explore:{ id:"explore", text:"You taste, listen, and gather stories. The festival memory glows in your pocket.", choices:[{text:"Head to the pier", next:"sunset_end"}]},
+  polaroid:{ id:"polaroid", text:"The instant photo is slightly blurred — perfect. A keepsake for your wall.", choices:[{text:"Frame it someday", next:"sunset_end"}]},
+  poem:{ id:"poem", text:"You write a short poem about light and salt. It makes you smile.", choices:[{text:"Recite it to nobody and everyone", next:"sunset_end"}]},
+  tea:{ id:"tea", text:"Iced tea in hand, you watch fireflies begin their dance. The day softens into night.", choices:[{text:"Savor the moment", next:"sunset_end"}]},
+
+  sunset_end: {
+    id: "sunset_end",
+    text: "The sun sets and paints the sky. Today was simple, bright, and full of small choices that mattered. The end... or the beginning of another summer day.",
+    choices: [
+      { text: "Restart the adventure", next: "start" }
+    ]
+  }
+};
+
+/* App state + DOM */
+const sceneEl = document.getElementById('scene');
+const choicesEl = document.getElementById('choices');
+const saveBtn = document.getElementById('save');
+const restartBtn = document.getElementById('restart');
+const storageKey = 'cya-summer-progress';
+
+let currentId = localStorage.getItem(storageKey) || 'start';
+
+function renderNode(id, animate=true){
+  const node = story[id] || story.start;
+  currentId = node.id;
+  // Save automatically
+  localStorage.setItem(storageKey, currentId);
+
+  // animate out -> in
+  if(animate){
+    sceneEl.classList.add('fade','hidden');
+    choicesEl.classList.add('fade','hidden');
+    setTimeout(()=> {
+      sceneEl.innerText = node.text;
+      buildChoices(node.choices || []);
+      sceneEl.classList.remove('hidden');
+      choicesEl.classList.remove('hidden');
+      sceneEl.focus();
+    }, 220);
+  } else {
+    sceneEl.innerText = node.text;
+    buildChoices(node.choices || []);
+  }
+}
+
+function buildChoices(choices){
+  choicesEl.innerHTML = '';
+  choices.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.type = 'button';
+    btn.innerText = `${i+1}. ${c.text}`;
+    btn.setAttribute('role','listitem');
+    btn.onclick = () => renderNode(c.next);
+    choicesEl.appendChild(btn);
+  });
+
+  // keyboard support: 1..9 choose
+  document.onkeydown = (e) => {
+    if(e.key >= '1' && e.key <= String(choices.length)){
+      const idx = Number(e.key) - 1;
+      choices[idx].next && renderNode(choices[idx].next);
+    }
+    // r for restart
+    if(e.key.toLowerCase() === 'r') restart();
+  };
+}
+
+/* Controls */
+saveBtn.onclick = () => {
+  localStorage.setItem(storageKey, currentId);
+  saveBtn.innerText = 'Saved ✓';
+  setTimeout(()=> saveBtn.innerText = 'Save', 1000);
+};
+restartBtn.onclick = restart;
+function restart(){
+  localStorage.removeItem(storageKey);
+  renderNode('start');
+}
+
+/* Start */
+renderNode(currentId, false);
+</script>
+</body>
+</html>
